@@ -1,65 +1,173 @@
-/* This is the style sheet for the doctorDashboard.html */
-/* 
-**Table Header (`.table-header`)**
+/* Style sheet for doctorDashboard.html (loaded after adminDashboard.css, which provides the reset and layout) */
 
-* Set font size to `24px` for clear emphasis.
-* Use a dark teal color (`#015c5d`) for consistency with the theme.
-* Add `30px` bottom margin and remove right margin.
+/* Global reset and base, in case this sheet is used on its own */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
 
-**Table Styling (`table`)**
+html,
+body {
+  height: 100%;
+  font-family: Arial, sans-serif;
+}
 
-* Make the table full width (`100%`).
-* Collapse borders for clean lines.
-* Use a `sans-serif` font.
-* Add `20px` top margin for spacing.
+/* Layout */
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
 
-**Table Head (`thead`)**
+.main-content {
+  gap: 10px;
+}
 
-* Set a very light dark background (`#33333310`) for header row.
-* Use white text color (`#fff`).
+/* Search and filters */
+.searchBar {
+  padding: 10px 14px;
+  border-radius: 8px;
+}
 
-**Table Cells (`td, th`)**
+/* Doctor filter row: "Today" button and date picker side by side.
+   Two classes so it wins over style.css's fixed-width .filter-wrapper. */
+.filter-wrapper.doctor-filters {
+  width: auto;
+  align-items: center;
+  gap: 10px;
+}
 
-* Apply padding of `12px 16px` for spacing.
-* Center-align the text.
-* Add a subtle bottom border (`1px solid #ddd`).
+.doctor-filters .date-picker {
+  margin-top: 0;
+  height: 38px;
+}
 
-**Table Row Styling**
+/* Heading text above a table (e.g. "Patient Records") */
+.table-header {
+  font-size: 24px;
+  color: #015c5d;
+  margin-bottom: 30px;
+  margin-right: 0;
+}
 
-* Alternate row colors for better readability:
+/* Table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: sans-serif;
+  margin-top: 20px;
+}
 
-  * Even rows: semi-transparent light grey (`#f9f9f959`).
-  * Odd rows: soft white background (`#ffffffc0`).
-* On hover: highlight row with a light teal overlay (`#015c5d39`).
+thead {
+  background-color: #33333310;
+  color: #fff;
+}
 
-**Prescription Button (`.prescription-btn`)**
+thead th {
+  background-color: rgba(0, 62, 62, 0.85);
+  font-size: 16px;
+}
 
-* Set size to `30px x 30px`.
-* Make it interactive with a pointer cursor.
-* Add transition effects for scale and brightness on hover.
-* On hover:
+td,
+th {
+  padding: 12px 16px;
+  text-align: center;
+  border-bottom: 1px solid #ddd;
+}
 
-  * Slightly enlarge (`scale(1.1)`)
-  * Brighten appearance
-* On click: slightly shrink (`scale(0.95)`).
+/* Alternating rows and hover highlight */
+tbody tr:nth-child(even) {
+  background-color: #f9f9f959;
+}
 
-**No Record Message (`.noPatientRecord`)**
+tbody tr:nth-child(odd) {
+  background-color: #ffffffc0;
+}
 
-* Use a `16px` italic grey font to indicate no data gently.
+tbody tr:hover {
+  background-color: #015c5d39;
+}
 
-**Today Button (`.today-btn`)**
+/* Prescription icon button */
+.prescription-btn {
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
 
-* Add right margin (`10px`).
-* Add padding (`10px`).
-* Set background color to teal green (`#015c5d`).
+.prescription-btn:hover {
+  transform: scale(1.1);
+  filter: brightness(1.2);
+}
 
-**Date Picker (`.date-picker`)**
+.prescription-btn:active {
+  transform: scale(0.95);
+}
 
-* Add left margin (`10px`) and top margin (`13px`).
-* Round corners with `8px` radius.
-* Add padding (`10px`) and set fixed height (`30px`).
+/* Shown when there are no records for the selected date */
+.noPatientRecord {
+  font-size: 16px;
+  font-style: italic;
+  color: grey;
+}
 
----
+/* "Today's Appointments" button */
+.today-btn {
+  margin-right: 10px;
+  padding: 10px;
+  margin-top: 0;
+  background-color: #015c5d;
+  transition: background-color 0.2s ease;
+}
 
-Let me know if you'd like a consolidated style guide for the entire HospitalCRM frontend.
- */
+.today-btn:hover {
+  background-color: #017d7e;
+}
+
+/* Date picker */
+.date-picker {
+  margin-left: 10px;
+  margin-top: 13px;
+  border-radius: 8px;
+  padding: 10px;
+  height: 30px;
+  border: 1px solid #ccc;
+}
+
+/* Small screens */
+@media (max-width: 768px) {
+  .main-content {
+    padding: 16px;
+  }
+
+  .filter-wrapper.doctor-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .today-btn,
+  .date-picker {
+    width: 100%;
+    max-width: 300px;
+    margin: 5px 0;
+  }
+
+  table {
+    font-size: 14px;
+  }
+
+  td,
+  th {
+    padding: 8px 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Hide the Email column on very narrow screens to keep the table readable */
+  td:nth-child(4),
+  th:nth-child(4) {
+    display: none;
+  }
+}
