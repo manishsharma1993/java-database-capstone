@@ -8,6 +8,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,6 +43,10 @@ public class Appointment {
     // 0 = Scheduled, 1 = Completed. A primitive int is never null, so it defaults to 0 (Scheduled).
     @NotNull(message = "status cannot be null")
     private int status;
+
+    // Optional: why the patient is booking, e.g. "Follow-up for fever".
+    @Size(max = 255, message = "reason for visit cannot exceed 255 characters")
+    private String reasonForVisit;
 
     // No-argument constructor required by JPA.
     public Appointment() {
@@ -114,5 +119,13 @@ public class Appointment {
 
     public void setStatus(int status) {
         this.status = status;
+    }
+
+    public String getReasonForVisit() {
+        return reasonForVisit;
+    }
+
+    public void setReasonForVisit(String reasonForVisit) {
+        this.reasonForVisit = reasonForVisit;
     }
 }

@@ -6,7 +6,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -50,6 +54,17 @@ public class Doctor {
     // Time slots such as "09:00-10:00", stored in a separate collection table linked to the doctor.
     @ElementCollection
     private List<String> availableTimes = new ArrayList<>();
+
+    // ---- Optional extra details ----
+
+    @Min(value = 0, message = "years of experience cannot be negative")
+    @Max(value = 60, message = "years of experience cannot exceed 60")
+    private Integer yearsOfExperience;
+
+    // Average patient rating from 0 to 5.
+    @DecimalMin(value = "0.0", message = "rating cannot be below 0")
+    @DecimalMax(value = "5.0", message = "rating cannot exceed 5")
+    private Double rating;
 
     // No-argument constructor required by JPA.
     public Doctor() {
@@ -111,5 +126,21 @@ public class Doctor {
 
     public void setAvailableTimes(List<String> availableTimes) {
         this.availableTimes = availableTimes;
+    }
+
+    public Integer getYearsOfExperience() {
+        return yearsOfExperience;
+    }
+
+    public void setYearsOfExperience(Integer yearsOfExperience) {
+        this.yearsOfExperience = yearsOfExperience;
+    }
+
+    public Double getRating() {
+        return rating;
+    }
+
+    public void setRating(Double rating) {
+        this.rating = rating;
     }
 }
