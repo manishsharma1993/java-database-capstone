@@ -29,18 +29,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function loadDoctorCards() {
   getDoctors()
-    .then(doctors => {
-      const contentDiv = document.getElementById("content");
-      contentDiv.innerHTML = "";
-
-      doctors.forEach(doctor => {
-        const card = createDoctorCard(doctor);
-        contentDiv.appendChild(card);
-      });
-    })
+    .then(doctors => renderDoctorCards(doctors))
     .catch(error => {
       console.error("Failed to load doctors:", error);
     });
+}
+
+// Replace the content area with one card per doctor (also usable by other modules).
+export function renderDoctorCards(doctors) {
+  const contentDiv = document.getElementById("content");
+  contentDiv.innerHTML = "";
+
+  doctors.forEach(doctor => {
+    contentDiv.appendChild(createDoctorCard(doctor));
+  });
 }
 // Filter Input
 document.getElementById("searchBar").addEventListener("input", filterDoctorsOnChange);
@@ -61,19 +63,12 @@ function filterDoctorsOnChange() {
 
   filterDoctors(name, time, specialty)
     .then(response => {
-      const doctors = response.doctors;
-      const contentDiv = document.getElementById("content");
-      contentDiv.innerHTML = "";
+      const doctors = response.doctors || [];
 
       if (doctors.length > 0) {
-        console.log(doctors);
-        doctors.forEach(doctor => {
-          const card = createDoctorCard(doctor);
-          contentDiv.appendChild(card);
-        });
+        renderDoctorCards(doctors);
       } else {
-        contentDiv.innerHTML = "<p>No doctors found with the given filters.</p>";
-        console.log("Nothing");
+        document.getElementById("content").innerHTML = "<p>No doctors found with the given filters.</p>";
       }
     })
     .catch(error => {
@@ -128,7 +123,7 @@ window.loginPatient = async function () {
     }
   }
   catch (error) {
-    alert("❌ Failed to Login : ", error);
+    alert("❌ Failed to Login: " + error.message);
     console.log("Error :: loginPatient :: ", error)
   }
 

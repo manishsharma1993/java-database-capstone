@@ -1,54 +1,90 @@
-/*
-  Import getAllAppointments to fetch appointments from the backend
-  Import createPatientRow to generate a table row for each patient appointment
+// doctorDashboard.js
+// Doctor dashboard: shows the doctor's appointments for a chosen date as a patient table,
+// with a search by patient name.
 
+import { getAllAppointments } from "./services/appointmentRecordService.js";
+import { createPatientRow } from "./components/patientRows.js";
 
-  Get the table body where patient rows will be added
-  Initialize selectedDate with today's date in 'YYYY-MM-DD' format
-  Get the saved token from localStorage (used for authenticated API calls)
-  Initialize patientName to null (used for filtering by name)
+// Today's date as YYYY-MM-DD in the user's local time zone
+// (toISOString() would use UTC and can give yesterday's or tomorrow's date).
+function todayLocal() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
+const tableBody = document.getElementById("patientTableBody");
+const datePicker = document.getElementById("datePicker");
+let selectedDate = todayLocal();
+const token = localStorage.getItem("token");
+let patientName = null;
 
-  Add an 'input' event listener to the search bar
-  On each keystroke:
-    - Trim and check the input value
-    - If not empty, use it as the patientName for filtering
-    - Else, reset patientName to "null" (as expected by backend)
-    - Reload the appointments list with the updated filter
+datePicker.value = selectedDate;
 
+// Search by patient name; the backend expects the string "null" when there is no search.
+document.getElementById("searchBar").addEventListener("input", (event) => {
+  const value = event.target.value.trim();
+  patientName = value.length > 0 ? value : "null";
+  loadAppointments();
+});
 
-  Add a click listener to the "Today" button
-  When clicked:
-    - Set selectedDate to today's date
-    - Update the date picker UI to match
-    - Reload the appointments for today
+// "Today's Appointments" resets the date to today.
+document.getElementById("todayButton").addEventListener("click", () => {
+  selectedDate = todayLocal();
+  datePicker.value = selectedDate;
+  loadAppointments();
+});
 
+// Any other date from the picker.
+datePicker.addEventListener("change", (event) => {
+  selectedDate = event.target.value;
+  loadAppointments();
+});
 
-  Add a change event listener to the date picker
-  When the date changes:
-    - Update selectedDate with the new value
-    - Reload the appointments for that specific date
+// Shows a single message across the whole table.
+function showMessageRow(message) {
+  tableBody.innerHTML = `<tr><td colspan="5" class="noPatientRecord">${message}</td></tr>`;
+}
 
+async function loadAppointments() {
+  try {
+    // Step 1: fetch appointments for the selected date and (optional) patient name
+    const response = await getAllAppointments(selectedDate, patientName ?? "null", token);
+    const appointments = (response && response.appointments) || [];
 
-  Function: loadAppointments
-  Purpose: Fetch and display appointments based on selected date and optional patient name
+    // Step 2: clear the table
+    tableBody.innerHTML = "";
 
-  Step 1: Call getAllAppointments with selectedDate, patientName, and token
-  Step 2: Clear the table body content before rendering new rows
+    // Step 3: nothing to show
+    if (appointments.length === 0) {
+      showMessageRow(selectedDate === todayLocal()
+        ? "No Appointments found for today."
+        : `No Appointments found for ${selectedDate}.`);
+      return;
+    }
 
-  Step 3: If no appointments are returned:
-    - Display a message row: "No Appointments found for today."
+    // Step 4: one row per appointment
+    appointments.forEach((appointment) => {
+      // Supports both a flat appointment DTO (patientName, ...) and a nested patient object.
+      const p = appointment.patient || {};
+      const patient = {
+        id: appointment.patientId ?? p.id,
+        name: appointment.patientName ?? p.name,
+        phone: appointment.patientPhone ?? p.phone,
+        email: appointment.patientEmail ?? p.email
+      };
+      const doctorId = appointment.doctorId ?? (appointment.doctor && appointment.doctor.id);
+      tableBody.appendChild(createPatientRow(patient, appointment.id, doctorId));
+    });
+  } catch (error) {
+    // Step 5: fallback message
+    console.error("Error loading appointments:", error);
+    showMessageRow("Error loading appointments. Try again later.");
+  }
+}
 
-  Step 4: If appointments exist:
-    - Loop through each appointment and construct a 'patient' object with id, name, phone, and email
-    - Call createPatientRow to generate a table row for the appointment
-    - Append each row to the table body
-
-  Step 5: Catch and handle any errors during fetch:
-    - Show a message row: "Error loading appointments. Try again later."
-
-
-  When the page is fully loaded (DOMContentLoaded):
-    - Call renderContent() (assumes it sets up the UI layout)
-    - Call loadAppointments() to display today's appointments by default
-*/
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof renderContent === "function") renderContent();
+  loadAppointments();
+});
