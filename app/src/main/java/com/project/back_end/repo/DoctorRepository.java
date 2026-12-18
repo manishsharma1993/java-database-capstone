@@ -19,7 +19,11 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     List<Doctor> findByNameLike(@Param("name") String name);
 
     // Doctors whose name contains the text and whose specialty matches, both ignoring case.
-    List<Doctor> findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(String name, String specialty);
+    @Query("SELECT d FROM Doctor d " +
+           "WHERE LOWER(d.name) LIKE LOWER(CONCAT('%', :name, '%')) " +
+           "AND LOWER(d.specialty) = LOWER(:specialty)")
+    List<Doctor> findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(@Param("name") String name,
+                                                                       @Param("specialty") String specialty);
 
     // Doctors with the given specialty, ignoring case.
     List<Doctor> findBySpecialtyIgnoreCase(String specialty);

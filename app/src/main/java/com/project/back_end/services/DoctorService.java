@@ -1,92 +1,227 @@
 package com.project.back_end.services;
 
+import com.project.back_end.DTO.Login;
+import com.project.back_end.models.Appointment;
+import com.project.back_end.models.Doctor;
+import com.project.back_end.repo.AppointmentRepository;
+import com.project.back_end.repo.DoctorRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Doctor management: availability, saving, updating, deleting, login and searching.
+ */
+@org.springframework.stereotype.Service
 public class DoctorService {
 
-// 1. **Add @Service Annotation**:
-//    - This class should be annotated with `@Service` to indicate that it is a service layer class.
-//    - The `@Service` annotation marks this class as a Spring-managed bean for business logic.
-//    - Instruction: Add `@Service` above the class declaration.
+    private static final Logger log = LoggerFactory.getLogger(DoctorService.class);
+    private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
-// 2. **Constructor Injection for Dependencies**:
-//    - The `DoctorService` class depends on `DoctorRepository`, `AppointmentRepository`, and `TokenService`.
-//    - These dependencies should be injected via the constructor for proper dependency management.
-//    - Instruction: Ensure constructor injection is used for injecting dependencies into the service.
+    private final DoctorRepository doctorRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final TokenService tokenService;
 
-// 3. **Add @Transactional Annotation for Methods that Modify or Fetch Database Data**:
-//    - Methods like `getDoctorAvailability`, `getDoctors`, `findDoctorByName`, `filterDoctorsBy*` should be annotated with `@Transactional`.
-//    - The `@Transactional` annotation ensures that database operations are consistent and wrapped in a single transaction.
-//    - Instruction: Add the `@Transactional` annotation above the methods that perform database operations or queries.
+    public DoctorService(DoctorRepository doctorRepository,
+                         AppointmentRepository appointmentRepository,
+                         TokenService tokenService) {
+        this.doctorRepository = doctorRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.tokenService = tokenService;
+    }
 
-// 4. **getDoctorAvailability Method**:
-//    - Retrieves the available time slots for a specific doctor on a particular date and filters out already booked slots.
-//    - The method fetches all appointments for the doctor on the given date and calculates the availability by comparing against booked slots.
-//    - Instruction: Ensure that the time slots are properly formatted and the available slots are correctly filtered.
+    /**
+     * The doctor's time slots (such as "09:00-10:00") that are not yet booked on the given date.
+     * A slot counts as booked when an appointment starts at the slot's start time.
+     */
+    @Transactional(readOnly = true)
+    public List<String> getDoctorAvailability(Long doctorId, LocalDate date) {
+        Doctor doctor = doctorRepository.findById(doctorId).orElse(null);
+        if (doctor == null || doctor.getAvailableTimes() == null) {
+            return List.of();
+        }
 
-// 5. **saveDoctor Method**:
-//    - Used to save a new doctor record in the database after checking if a doctor with the same email already exists.
-//    - If a doctor with the same email is found, it returns `-1` to indicate conflict; `1` for success, and `0` for internal errors.
-//    - Instruction: Ensure that the method correctly handles conflicts and exceptions when saving a doctor.
+        List<Appointment> appointments = appointmentRepository.findByDoctorIdAndAppointmentTimeBetween(
+                doctorId, date.atStartOfDay(), date.atTime(LocalTime.MAX));
 
-// 6. **updateDoctor Method**:
-//    - Updates an existing doctor's details in the database. If the doctor doesn't exist, it returns `-1`.
-//    - Instruction: Make sure that the doctor exists before attempting to save the updated record and handle any errors properly.
+        Set<String> bookedStarts = appointments.stream()
+                .map(a -> a.getAppointmentTime().toLocalTime().format(HH_MM))
+                .collect(Collectors.toSet());
 
-// 7. **getDoctors Method**:
-//    - Fetches all doctors from the database. It is marked with `@Transactional` to ensure that the collection is properly loaded.
-//    - Instruction: Ensure that the collection is eagerly loaded, especially if dealing with lazy-loaded relationships (e.g., available times). 
+        return doctor.getAvailableTimes().stream()
+                .filter(slot -> !bookedStarts.contains(slotStart(slot)))
+                .toList();
+    }
 
-// 8. **deleteDoctor Method**:
-//    - Deletes a doctor from the system along with all appointments associated with that doctor.
-//    - It first checks if the doctor exists. If not, it returns `-1`; otherwise, it deletes the doctor and their appointments.
-//    - Instruction: Ensure the doctor and their appointments are deleted properly, with error handling for internal issues.
+    /** Saves a new doctor. 1 = saved, -1 = a doctor with this email already exists, 0 = error. */
+    @Transactional
+    public int saveDoctor(Doctor doctor) {
+        try {
+            if (doctorRepository.findByEmail(doctor.getEmail()) != null) {
+                return -1;
+            }
+            doctorRepository.save(doctor);
+            return 1;
+        } catch (Exception e) {
+            log.error("Error saving doctor", e);
+            return 0;
+        }
+    }
 
-// 9. **validateDoctor Method**:
-//    - Validates a doctor's login by checking if the email and password match an existing doctor record.
-//    - It generates a token for the doctor if the login is successful, otherwise returns an error message.
-//    - Instruction: Make sure to handle invalid login attempts and password mismatches properly with error responses.
+    /** Updates an existing doctor. 1 = updated, -1 = not found, 0 = error. */
+    @Transactional
+    public int updateDoctor(Doctor doctor) {
+        try {
+            Doctor existing = doctor.getId() == null ? null : doctorRepository.findById(doctor.getId()).orElse(null);
+            if (existing == null) {
+                return -1;
+            }
+            // The password is never sent back to the browser, so an update usually arrives without one:
+            // keep the stored password instead of overwriting it with null.
+            if (doctor.getPassword() == null || doctor.getPassword().isBlank()) {
+                doctor.setPassword(existing.getPassword());
+            }
+            doctorRepository.save(doctor);
+            return 1;
+        } catch (Exception e) {
+            log.error("Error updating doctor", e);
+            return 0;
+        }
+    }
 
-// 10. **findDoctorByName Method**:
-//    - Finds doctors based on partial name matching and returns the list of doctors with their available times.
-//    - This method is annotated with `@Transactional` to ensure that the database query and data retrieval are properly managed within a transaction.
-//    - Instruction: Ensure that available times are eagerly loaded for the doctors.
+    /** All doctors, with their available times loaded. */
+    @Transactional(readOnly = true)
+    public List<Doctor> getDoctors() {
+        return doctorRepository.findAll();
+    }
 
+    /** Deletes a doctor and all their appointments. 1 = deleted, -1 = not found, 0 = error. */
+    @Transactional
+    public int deleteDoctor(long id) {
+        try {
+            if (!doctorRepository.existsById(id)) {
+                return -1;
+            }
+            appointmentRepository.deleteAllByDoctorId(id);
+            doctorRepository.deleteById(id);
+            return 1;
+        } catch (Exception e) {
+            log.error("Error deleting doctor {}", id, e);
+            return 0;
+        }
+    }
 
-// 11. **filterDoctorsByNameSpecilityandTime Method**:
-//    - Filters doctors based on their name, specialty, and availability during a specific time (AM/PM).
-//    - The method fetches doctors matching the name and specialty criteria, then filters them based on their availability during the specified time period.
-//    - Instruction: Ensure proper filtering based on both the name and specialty as well as the specified time period.
+    /** Checks a doctor's email and password; returns {"token": ...} or 401 with a message. */
+    public ResponseEntity<Map<String, String>> validateDoctor(Login login) {
+        Map<String, String> response = new HashMap<>();
+        try {
+            Doctor doctor = doctorRepository.findByEmail(login.getIdentifier());
+            if (doctor == null || doctor.getPassword() == null
+                    || !doctor.getPassword().equals(login.getPassword())) {
+                response.put("message", "Invalid email or password");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+            response.put("token", tokenService.generateToken(doctor.getEmail()));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Error validating doctor login", e);
+            response.put("message", "Internal server error during login");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 
-// 12. **filterDoctorByTime Method**:
-//    - Filters a list of doctors based on whether their available times match the specified time period (AM/PM).
-//    - This method processes a list of doctors and their available times to return those that fit the time criteria.
-//    - Instruction: Ensure that the time filtering logic correctly handles both AM and PM time slots and edge cases.
+    /** Doctors whose name contains the given text. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> findDoctorByName(String name) {
+        return doctorsResult(doctorRepository.findByNameLike(name));
+    }
 
+    /** Doctors matching name and specialty, available in the AM or PM. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorsByNameSpecilityandTime(String name, String specialty, String amOrPm) {
+        List<Doctor> doctors = doctorRepository.findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(name, specialty);
+        return doctorsResult(filterDoctorByTime(doctors, amOrPm));
+    }
 
-// 13. **filterDoctorByNameAndTime Method**:
-//    - Filters doctors based on their name and the specified time period (AM/PM).
-//    - Fetches doctors based on partial name matching and filters the results to include only those available during the specified time period.
-//    - Instruction: Ensure that the method correctly filters doctors based on the given name and time of day (AM/PM).
+    /** Doctors matching name, available in the AM or PM. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorByNameAndTime(String name, String amOrPm) {
+        List<Doctor> doctors = doctorRepository.findByNameLike(name);
+        return doctorsResult(filterDoctorByTime(doctors, amOrPm));
+    }
 
-// 14. **filterDoctorByNameAndSpecility Method**:
-//    - Filters doctors by name and specialty.
-//    - It ensures that the resulting list of doctors matches both the name (case-insensitive) and the specified specialty.
-//    - Instruction: Ensure that both name and specialty are considered when filtering doctors.
+    /** Doctors matching name and specialty. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorByNameAndSpecility(String name, String specilty) {
+        return doctorsResult(doctorRepository.findByNameContainingIgnoreCaseAndSpecialtyIgnoreCase(name, specilty));
+    }
 
+    /** Doctors with the specialty, available in the AM or PM. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorByTimeAndSpecility(String specilty, String amOrPm) {
+        List<Doctor> doctors = doctorRepository.findBySpecialtyIgnoreCase(specilty);
+        return doctorsResult(filterDoctorByTime(doctors, amOrPm));
+    }
 
-// 15. **filterDoctorByTimeAndSpecility Method**:
-//    - Filters doctors based on their specialty and availability during a specific time period (AM/PM).
-//    - Fetches doctors based on the specified specialty and filters them based on their available time slots for AM/PM.
-//    - Instruction: Ensure the time filtering is accurately applied based on the given specialty and time period (AM/PM).
+    /** Doctors with the specialty. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorBySpecility(String specilty) {
+        return doctorsResult(doctorRepository.findBySpecialtyIgnoreCase(specilty));
+    }
 
-// 16. **filterDoctorBySpecility Method**:
-//    - Filters doctors based on their specialty.
-//    - This method fetches all doctors matching the specified specialty and returns them.
-//    - Instruction: Make sure the filtering logic works for case-insensitive specialty matching.
+    /** All doctors available in the AM or PM. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> filterDoctorsByTime(String amOrPm) {
+        return doctorsResult(filterDoctorByTime(doctorRepository.findAll(), amOrPm));
+    }
 
-// 17. **filterDoctorsByTime Method**:
-//    - Filters all doctors based on their availability during a specific time period (AM/PM).
-//    - The method checks all doctors' available times and returns those available during the specified time period.
-//    - Instruction: Ensure proper filtering logic to handle AM/PM time periods.
+    /**
+     * Keeps doctors who have at least one slot in the requested half of the day:
+     * "AM" = slot starts before 12:00, "PM" = slot starts at 12:00 or later.
+     * Any other value leaves the list unfiltered.
+     */
+    private List<Doctor> filterDoctorByTime(List<Doctor> doctors, String amOrPm) {
+        if (amOrPm == null) {
+            return doctors;
+        }
+        String period = amOrPm.trim().toUpperCase();
+        if (!period.equals("AM") && !period.equals("PM")) {
+            return doctors;
+        }
+        boolean wantAm = period.equals("AM");
 
-   
+        return doctors.stream()
+                .filter(d -> d.getAvailableTimes() != null && d.getAvailableTimes().stream()
+                        .anyMatch(slot -> {
+                            try {
+                                int hour = LocalTime.parse(slotStart(slot), HH_MM).getHour();
+                                return wantAm ? hour < 12 : hour >= 12;
+                            } catch (Exception e) {
+                                return false; // ignore malformed slots
+                            }
+                        }))
+                .toList();
+    }
+
+    /** "09:00-10:00" -> "09:00" */
+    private static String slotStart(String slot) {
+        return slot.split("-")[0].trim();
+    }
+
+    private static Map<String, Object> doctorsResult(List<Doctor> doctors) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("doctors", doctors);
+        return result;
+    }
 }

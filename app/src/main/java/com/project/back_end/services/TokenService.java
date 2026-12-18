@@ -53,7 +53,7 @@ public class TokenService {
     }
 
     /** Verifies the token's signature and expiry, then returns its subject (email or username). */
-    public String extractEmail(String token) {
+    public String extractIdentifier(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
@@ -68,7 +68,7 @@ public class TokenService {
      */
     public boolean validateToken(String token, String user) {
         try {
-            String identifier = extractEmail(token);
+            String identifier = extractIdentifier(token);
             if (identifier == null || user == null) {
                 return false;
             }
