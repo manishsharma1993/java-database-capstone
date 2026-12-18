@@ -1,0 +1,17 @@
+name: Lint Dockerfiles
+
+on: [push, pull_request]
+
+jobs:
+  dockerlint:
+    runs-on: ubuntu-latest
+    name: Lint Dockerfiles
+
+    steps:
+      - uses: actions/checkout@v3
+
+      # Official Hadolint action: checks the Dockerfile's syntax and Docker best practices.
+      - name: Run hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ./app/Dockerfile
