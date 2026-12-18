@@ -187,31 +187,43 @@ public class DoctorService {
     }
 
     /**
-     * Keeps doctors who have at least one slot in the requested half of the day:
-     * "AM" = slot starts before 12:00, "PM" = slot starts at 12:00 or later.
+     * Keeps doctors who are available at the requested time. The time can be:
+     * - "AM" or "PM": at least one slot starting before 12:00 (AM) or at/after 12:00 (PM);
+     * - an exact slot such as "09:00-10:00" (or just its start, "09:00"): that slot is in the doctor's list.
      * Any other value leaves the list unfiltered.
      */
-    private List<Doctor> filterDoctorByTime(List<Doctor> doctors, String amOrPm) {
-        if (amOrPm == null) {
+    private List<Doctor> filterDoctorByTime(List<Doctor> doctors, String time) {
+        if (time == null || time.isBlank()) {
             return doctors;
         }
-        String period = amOrPm.trim().toUpperCase();
-        if (!period.equals("AM") && !period.equals("PM")) {
-            return doctors;
-        }
-        boolean wantAm = period.equals("AM");
+        String wanted = time.trim().toUpperCase();
 
-        return doctors.stream()
-                .filter(d -> d.getAvailableTimes() != null && d.getAvailableTimes().stream()
-                        .anyMatch(slot -> {
-                            try {
-                                int hour = LocalTime.parse(slotStart(slot), HH_MM).getHour();
-                                return wantAm ? hour < 12 : hour >= 12;
-                            } catch (Exception e) {
-                                return false; // ignore malformed slots
-                            }
-                        }))
-                .toList();
+        if (wanted.equals("AM") || wanted.equals("PM")) {
+            boolean wantAm = wanted.equals("AM");
+            return doctors.stream()
+                    .filter(d -> d.getAvailableTimes() != null && d.getAvailableTimes().stream()
+                            .anyMatch(slot -> {
+                                try {
+                                    int hour = LocalTime.parse(slotStart(slot), HH_MM).getHour();
+                                    return wantAm ? hour < 12 : hour >= 12;
+                                } catch (Exception e) {
+                                    return false; // ignore malformed slots
+                                }
+                            }))
+                    .toList();
+        }
+
+        if (wanted.matches("\\d{2}:\\d{2}(-\\d{2}:\\d{2})?")) {
+            String wantedStart = slotStart(wanted);
+            return doctors.stream()
+                    .filter(d -> d.getAvailableTimes() != null && d.getAvailableTimes().stream()
+                            .anyMatch(slot -> wanted.contains("-")
+                                    ? slot.replace(" ", "").equals(wanted)
+                                    : slotStart(slot).equals(wantedStart)))
+                    .toList();
+        }
+
+        return doctors;
     }
 
     /** "09:00-10:00" -> "09:00" */
